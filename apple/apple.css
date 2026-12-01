@@ -481,3 +481,5 @@ body.gated .nav-btn, body.gated .tabbar { display: none; }
 .kid-top-tier { color: var(--orange); font-weight: 600; }
 .tabbar button { font-size: 9.5px; }
 .tabbar svg { width: 25px; height: 25px; }
+.kid-gain { margin-top: 8px; font-size: 13px; opacity: .75; }
+.kid-gain.lead { opacity: 1; font-weight: 700; color: #b25f00; }
