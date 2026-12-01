@@ -433,3 +433,17 @@ body.gated .tabbar, body.gated #editToggle { display: none; }
 .fx-conv > *, .fx-rates > *, .fx-out > * { min-width: 0; }
 .fx-rates, .fx-out { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .fx-in input { width: 100%; }
+
+/* ---------- kids points ---------- */
+.kid-top { display: flex; align-items: center; gap: 12px; }
+.kid-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px; flex: none; }
+.kid-name { flex: 1; font-weight: 800; font-size: 18px; }
+.kid-usd { font-size: 30px; font-weight: 800; color: var(--green); font-variant-numeric: tabular-nums; }
+.kid-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.kid-in { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.kid-in input { width: 110px; font: inherit; font-size: 22px; font-weight: 700; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; direction: ltr; text-align: right; }
+.kid-break { flex: 1; line-height: 1.5; }
+.kid-bonus { color: #9a6a00; }
+.kid-next { margin-top: 8px; display: grid; gap: 4px; }
+.kid-top-tier { color: #9a6a00; font-weight: 700; }
+@media (max-width: 400px) { .tabbar button { font-size: 9px; } }

@@ -136,7 +136,7 @@
   }
 
   /* ================= views ================= */
-  const views = { today: renderToday, days: renderDays, places: renderPlaces, docs: renderDocs, expenses: renderExpenses, more: renderMore };
+  const views = { today: renderToday, days: renderDays, places: renderPlaces, docs: renderDocs, expenses: renderExpenses, kids: renderKids, more: renderMore };
 
   function render() {
     $('#brandTitle').textContent = trip.title || 'הטיול';
@@ -874,6 +874,85 @@
     download(`nyc-trip-expenses-${nyNow().date}.csv`, '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
   }
 
+  /* ---------- KIDS: points → dollars ---------- */
+  const KIDS_DEFAULT = {
+    rate: 10,
+    bonuses: [{ at: 400, usd: 5 }, { at: 500, usd: 10 }],
+    kids: [
+      { id: 'k1', name: 'חיהל׳ה', points: 260 },
+      { id: 'k2', name: 'חני', points: 446 },
+      { id: 'k3', name: 'רחלי', points: 422 },
+      { id: 'k4', name: 'גיטי', points: 469 }
+    ]
+  };
+  let kidsData = LS.get('nyc.kids', null) || clone(KIDS_DEFAULT);
+  const KID_COLORS = ['#ff2d55', '#5856d6', '#ff9500', '#34c759', '#30b0c7', '#af52de'];
+  function kidCalc(p) {
+    const pts = Math.max(0, Math.floor(+p || 0));
+    const rate = Math.max(1, +kidsData.rate || 10);
+    const base = Math.floor(pts / rate);
+    const tiers = (kidsData.bonuses || []).filter((b) => b.at > 0).sort((a, b) => a.at - b.at);
+    const got = tiers.filter((b) => pts >= b.at).pop() || null; // the highest tier reached (not cumulative)
+    const next = tiers.find((b) => pts < b.at) || null;
+    const bonus = got ? +got.usd : 0;
+    return { pts, base, bonus, total: base + bonus, toNextDollar: rate - (pts % rate), next, got, prevAt: got ? got.at : 0 };
+  }
+  function kidCardInner(k, i) {
+    const c = kidCalc(k.points);
+    const nextBar = c.next ? Math.min(100, Math.round((c.pts - c.prevAt) / (c.next.at - c.prevAt) * 100)) : 100;
+    return `<div class="kid-top">
+        <span class="kid-av" style="background:${KID_COLORS[i % KID_COLORS.length]}">${esc((k.name || '?').trim().charAt(0))}</span>
+        <div class="kid-name">${esc(k.name)}</div>
+        <div class="kid-usd ltr">$${c.total}</div>
+      </div>
+      <div class="kid-row">
+        <label class="kid-in"><span>נקודות</span><input type="number" inputmode="numeric" min="0" step="1" value="${esc(c.pts)}" data-kid="${esc(k.id)}" aria-label="נקודות של ${esc(k.name)}"></label>
+        <div class="kid-break small muted">${c.base}$ מהנקודות${c.bonus ? ` + <b class="kid-bonus">${c.bonus}$ בונוס</b>` : ''}<br>עוד ${c.toNextDollar} נקודות לדולר הבא</div>
+      </div>
+      ${c.next ? `<div class="kid-next small"><span>עוד ${c.next.at - c.pts} נקודות לבונוס של $${c.next.usd}</span><span class="progress"><i style="width:${nextBar}%"></i></span></div>` : (c.got ? '<div class="kid-next small kid-top-tier">🏆 הגיעה לבונוס הגבוה ביותר</div>' : '')}
+      ${editMode ? `<div class="edit-row"><button class="btn sm" data-action="kid-edit" data-id="${esc(k.id)}">✏️ שם</button><button class="btn sm danger" data-action="kid-del" data-id="${esc(k.id)}">🗑️</button></div>` : ''}`;
+  }
+  function renderKids(v) {
+    const list = kidsData.kids || [];
+    const sum = list.reduce((s, k) => s + kidCalc(k.points).total, 0);
+    const tiers = (kidsData.bonuses || []).filter((b) => b.at > 0).sort((a, b) => a.at - b.at);
+    v.innerHTML = `
+      <section class="hero t-fun">
+        <div class="hero-kicker">הדרך שלנו לרבי · כסף כיס לניו יורק</div>
+        <div class="money-big">$<span id="kidsSum">${sum}</span></div>
+        <div class="hero-meta"><span class="chip">${esc(kidsData.rate)} נקודות = $1</span>${tiers.map((b) => `<span class="chip">${b.at}+ נקודות: בונוס $${b.usd}</span>`).join('')}</div>
+        <div class="btn-row" style="position:relative;z-index:1;margin-top:14px"><button class="btn sm" style="background:rgba(255,255,255,.18);color:#fff" data-action="kids-settings">⚙️ שער ובונוסים</button></div>
+      </section>
+      <div id="kidsList">${list.map((k, i) => `<div class="card kid" id="kid-${esc(k.id)}">${kidCardInner(k, i)}</div>`).join('')}</div>
+      ${editMode ? '<button class="btn gold block" data-action="kid-add">➕ הוספת בת</button>' : ''}
+      <p class="small muted" style="margin:10px 4px">הבונוס לא מצטבר: מקבלים את הבונוס של הדרגה הגבוהה ביותר שהגיעו אליה. השינויים נשמרים ומופיעים אצל כולם.</p>`;
+  }
+  let kidsSaveT = null;
+  function saveKids() {
+    LS.set('nyc.kids', kidsData);
+    clearTimeout(kidsSaveT);
+    kidsSaveT = setTimeout(() => { if (cloudOn()) Cloud.saveState('kidsPoints', kidsData).catch(cloudErr); }, 700);
+  }
+  document.addEventListener('input', (e) => {
+    const id = e.target.dataset && e.target.dataset.kid;
+    if (!id) return;
+    const i = kidsData.kids.findIndex((k) => k.id === id);
+    if (i < 0) return;
+    kidsData.kids[i].points = Math.max(0, Math.floor(+e.target.value || 0));
+    saveKids();
+    // update this card's numbers without stealing focus
+    const c = kidCalc(kidsData.kids[i].points);
+    const card = $('#kid-' + id);
+    if (card) {
+      card.querySelector('.kid-usd').textContent = '$' + c.total;
+      const tmp = document.createElement('div'); tmp.innerHTML = kidCardInner(kidsData.kids[i], i);
+      card.querySelector('.kid-break').innerHTML = tmp.querySelector('.kid-break').innerHTML;
+      const nOld = card.querySelector('.kid-next'), nNew = tmp.querySelector('.kid-next');
+      if (nOld && nNew) nOld.outerHTML = nNew.outerHTML; else if (nOld) nOld.remove(); else if (nNew) card.querySelector('.kid-row').insertAdjacentHTML('afterend', nNew.outerHTML);
+    }
+    const sumEl = $('#kidsSum'); if (sumEl) sumEl.textContent = kidsData.kids.reduce((s, k) => s + kidCalc(k.points).total, 0);
+  });
+
   /* ---------- MORE ---------- */
   function checklistStats() {
     let done = 0, total = 0;
@@ -1254,6 +1333,26 @@
     'exp-cur': () => { expSet.show = expSet.show === 'ILS' ? 'USD' : 'ILS'; LS.set(K.expSet, expSet); render(); },
     'exp-settings': expSettings,
     'exp-csv': exportExpCSV,
+    'kids-settings': () => form({
+      title: 'שער ובונוסים',
+      fields: [
+        { name: 'rate', label: 'כמה נקודות שוות $1', type: 'number', value: kidsData.rate, dir: 'ltr' },
+        { name: 'bonuses', label: 'בונוסים (שורה לכל דרגה: נקודות | דולרים). השאירו ריק לביטול', type: 'textarea', value: (kidsData.bonuses || []).map((b) => `${b.at} | ${b.usd}`).join('\n') }
+      ],
+      onSave: (o) => {
+        const r = parseInt(o.rate, 10);
+        if (!(r > 0)) { toast('שער לא תקין'); return false; }
+        kidsData.rate = r;
+        kidsData.bonuses = pipes(o.bonuses, ['at', 'usd']).map((b) => ({ at: parseInt(b.at, 10), usd: parseFloat(b.usd) })).filter((b) => b.at > 0 && b.usd >= 0);
+        saveKids(); render();
+      }
+    }),
+    'kid-add': () => form({ title: 'הוספת בת', fields: [{ name: 'name', label: 'שם' }, { name: 'points', label: 'נקודות', type: 'number', value: 0, dir: 'ltr' }], onSave: (o) => {
+      if (!o.name) { toast('חסר שם'); return false; }
+      kidsData.kids.push({ id: 'k' + uid(), name: o.name, points: Math.max(0, parseInt(o.points, 10) || 0) }); saveKids(); render();
+    } }),
+    'kid-edit': (el) => { const k = kidsData.kids.find((x) => x.id === el.dataset.id); form({ title: 'שם', fields: [{ name: 'name', label: 'שם', value: k.name }], onSave: (o) => { if (o.name) { k.name = o.name; saveKids(); render(); } } }); },
+    'kid-del': (el) => { if (confirm('להסיר מהרשימה?')) { kidsData.kids = kidsData.kids.filter((x) => x.id !== el.dataset.id); saveKids(); render(); } },
     'fx-cur': (el) => { const a = $('#fxAmount'); ui.fx = { amt: a ? a.value : 100, cur: el.dataset.cur }; const card = $('#ratesCard'); if (card) card.outerHTML = ratesHTML(); },
     'sign-out': async () => { if (!confirm('להתנתק? הנתונים יימחקו מהמכשיר הזה (הם נשארים בענן).')) return; Object.values(K).forEach((k) => LS.del(k)); try { await Cloud.signOut(); } catch {} location.reload(); },
     'sign-in': async (el) => { el.disabled = true; try { await Cloud.signIn(); } catch (e) { toast('ההתחברות נכשלה: ' + (e.code || e.message)); el.disabled = false; } },
@@ -1326,6 +1425,7 @@
       checks: (v) => { checks = v || {}; LS.set(K.checks, checks); remoteRender(); },
       priv: (v) => { if (v) { priv = v; LS.set(K.priv, priv); remoteRender(); } },
       expSettings: (v) => { if (v) { Object.assign(expSet, v); LS.set(K.expSet, expSet); remoteRender(); } },
+      kidsPoints: (v) => { if (v) { kidsData = v; LS.set('nyc.kids', kidsData); remoteRender(); } else if (Cloud.isOwner()) { Cloud.saveState('kidsPoints', kidsData).catch(() => {}); } },
       flightLive: (v) => { if (v) { flightLive = v; LS.set(K.flightLive, flightLive); remoteRender(); } },
       secrets: (v) => { const had = !!secrets.aeroKey; secrets = v || {}; if (!had && secrets.aeroKey) setTimeout(() => refreshFlights(false), 1500); remoteRender(); },
       expenses: (list) => { expenses = list; saveExp(); remoteRender(); },
