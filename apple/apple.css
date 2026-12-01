@@ -465,3 +465,19 @@ body.gated .nav-btn, body.gated .tabbar { display: none; }
 .fx-conv > *, .fx-rates > *, .fx-out > * { min-width: 0; }
 .fx-rates, .fx-out { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .fx-in input { width: 100%; }
+
+/* ---------- kids points ---------- */
+.card.kid { padding: 14px 16px; }
+.kid-top { display: flex; align-items: center; gap: 12px; }
+.kid-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 18px; flex: none; }
+.kid-name { flex: 1; font-weight: 600; font-size: 20px; }
+.kid-usd { font-family: var(--font-d); font-size: 34px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+.kid-row { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.kid-in { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--label-2); }
+.kid-in input { width: 112px; height: 44px; border: 0; border-radius: 10px; background: var(--fill); color: var(--label); font: 600 24px var(--font-d); padding: 0 12px; direction: ltr; text-align: right; outline: none; }
+.kid-break { flex: 1; font-size: 13px; line-height: 1.5; }
+.kid-bonus { color: var(--orange); }
+.kid-next { margin-top: 10px; display: grid; gap: 4px; font-size: 13px; color: var(--label-2); }
+.kid-top-tier { color: var(--orange); font-weight: 600; }
+.tabbar button { font-size: 9.5px; }
+.tabbar svg { width: 25px; height: 25px; }

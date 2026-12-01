@@ -1,7 +1,7 @@
 /* שכבת iOS: כותרת גדולה, סרגל ניווט שמתכווץ בגלילה, ווידג׳ט שעון עולמי. */
 (() => {
   'use strict';
-  const TITLES = { today: 'היום', days: 'תוכנית', places: 'יעדים', docs: 'מסמכים', expenses: 'הוצאות', more: 'עוד', gate: '' };
+  const TITLES = { today: 'היום', days: 'תוכנית', places: 'יעדים', docs: 'מסמכים', expenses: 'הוצאות', kids: 'הנקודות של הבנות', more: 'עוד', gate: '' };
   const nav = document.getElementById('navbar');
   const navTitle = document.getElementById('navTitle');
   const editBtn = document.getElementById('editToggle');
