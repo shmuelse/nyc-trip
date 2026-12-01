@@ -447,3 +447,5 @@ body.gated .tabbar, body.gated #editToggle { display: none; }
 .kid-next { margin-top: 8px; display: grid; gap: 4px; }
 .kid-top-tier { color: #9a6a00; font-weight: 700; }
 @media (max-width: 400px) { .tabbar button { font-size: 9px; } }
+.kid-gain { margin-top: 8px; font-size: 13px; opacity: .75; }
+.kid-gain.lead { opacity: 1; font-weight: 700; color: #b25f00; }
