@@ -973,9 +973,73 @@
     return { done, total };
   }
 
+  /* ---------- LUGGAGE: what is in which suitcase ---------- */
+  const BAG_COLORS = { 'בז': '#d8c3a0', 'שחור': '#2b2b2e', 'כחול': '#2f6fd6', 'כסוף': '#b9bec7', 'ורוד': '#f2a2c0', 'אדום': '#e0453a', 'ירוק': '#34a853', 'אפור': '#8e8e93', 'סגול': '#8e5bd6' };
+  const bagColor = (name) => { const k = Object.keys(BAG_COLORS).find((c) => (name || '').includes(c)); return k ? BAG_COLORS[k] : '#8e8e93'; };
+  const normQ = (x) => String(x || '').replace(/['"׳״`]/g, '').trim();
+  const hasQ = (txt, q) => normQ(txt).includes(normQ(q));
+  const splitItems = (txt) => String(txt || '').split(/\s*\+\s*|\n|,\s*/).map((x) => x.trim()).filter(Boolean);
+  function parseLuggage(text) {
+    // format: "<bag name>:" on its own line (or "name: items"), followed by items joined with "+"
+    const bags = []; let cur = null;
+    String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).forEach((line) => {
+      if (/^מזוודות\s*:?\s*$/.test(line)) return;
+      const m = line.match(/^([^:+]{1,30}):\s*(.*)$/);
+      if (m) { cur = { id: 'b' + uid(), name: m[1].trim(), items: splitItems(m[2]) }; bags.push(cur); }
+      else if (cur) cur.items.push(...splitItems(line));
+    });
+    return bags;
+  }
+  function luggageHTML() {
+    const bags = trip.luggage || [];
+    const q = (ui.bagQ || '').trim();
+    const hit = (it) => q && hasQ(it, q);
+    const shown = q ? bags.filter((b) => hasQ(b.name, q) || b.items.some(hit)) : bags;
+    let h = `<div class="section-title"><h2>🧳 מה נמצא באיזו מזוודה</h2><span>${bags.length ? bags.length + ' מזוודות' : ''}</span></div>`;
+    if (!bags.length) {
+      return h + `<div class="card empty">עוד לא הוזנה רשימת מזוודות.<div class="btn-row" style="justify-content:center;margin-top:10px"><button class="btn gold" data-action="bags-paste">📋 הדבקת רשימה</button></div></div>`;
+    }
+    h += `<input class="search" id="bagSearch" type="search" placeholder="🔎 איפה ה... (למשל: סיכות, תרופות, פיג׳מות)" value="${esc(ui.bagQ || '')}">`;
+    h += `<div id="bagList">${bagListHTML(shown, q)}</div>`;
+    h += `<div class="btn-row" style="margin-top:8px">${editMode ? '<button class="btn sm" data-action="bag-add">➕ מזוודה</button>' : ''}<button class="btn sm" data-action="bags-paste">📋 החלפה ברשימה חדשה</button></div>`;
+    return h;
+  }
+  function bagListHTML(shown, q) {
+    if (!shown.length) return '<div class="card empty">לא נמצא בשום מזוודה</div>';
+    return shown.map((b) => {
+      const items = q ? [...b.items.filter((it) => hasQ(it, q)), ...b.items.filter((it) => !hasQ(it, q))] : b.items;
+      return `<div class="card bag"><div class="bag-head"><span class="bag-dot" style="background:${bagColor(b.name)}"></span><b>${esc(b.name)}</b><span class="small muted">${b.items.length} פריטים</span>${editMode ? `<span class="btn-row" style="margin-inline-start:auto"><button class="btn sm" data-action="bag-edit" data-id="${esc(b.id)}">✏️</button><button class="btn sm danger" data-action="bag-del" data-id="${esc(b.id)}">🗑️</button></span>` : ''}</div>
+        <div class="bag-items">${items.map((it) => `<span class="bag-item ${q && hasQ(it, q) ? 'hit' : ''}">${esc(it)}</span>`).join('')}</div></div>`;
+    }).join('');
+  }
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'bagSearch') return;
+    ui.bagQ = e.target.value;
+    const q = ui.bagQ.trim();
+    const bags = trip.luggage || [];
+    const el = $('#bagList');
+    if (el) el.innerHTML = bagListHTML(q ? bags.filter((b) => hasQ(b.name, q) || b.items.some((it) => hasQ(it, q))) : bags, q);
+  });
+  function editBag(id) {
+    const b = id ? (trip.luggage || []).find((x) => x.id === id) : { name: '', items: [] };
+    form({
+      title: id ? 'עריכת מזוודה' : 'מזוודה חדשה',
+      fields: [{ name: 'name', label: 'שם / צבע (למשל: ורודה גדולה)', value: b.name }, { name: 'items', label: 'פריטים (שורה לכל פריט, או מופרדים ב־+)', type: 'textarea', value: b.items.join('\n') }],
+      onSave: (o) => {
+        if (!o.name) { toast('חסר שם'); return false; }
+        const nb = { id: id || 'b' + uid(), name: o.name, items: splitItems(o.items) };
+        trip.luggage ||= [];
+        if (id) Object.assign(b, nb); else trip.luggage.push(nb);
+        saveTrip(); render();
+      },
+      onDelete: id ? () => { trip.luggage = trip.luggage.filter((x) => x.id !== id); saveTrip(); render(); } : null
+    });
+  }
+
   function renderMore(v) {
     const { done, total } = checklistStats();
-    let html = `<div class="section-title"><h2>✅ רשימת הכנות</h2><span>${done}/${total}</span></div>
+    let html = luggageHTML();
+    html += `<div class="section-title"><h2>✅ רשימת הכנות</h2><span>${done}/${total}</span></div>
       <div class="progress" style="margin:-4px 4px 12px"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></div>`;
     (trip.checklist || []).forEach((g, gi) => {
       html += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(g.group)}</b>
@@ -1346,6 +1410,19 @@
     'exp-cur': () => { expSet.show = expSet.show === 'ILS' ? 'USD' : 'ILS'; LS.set(K.expSet, expSet); render(); },
     'exp-settings': expSettings,
     'exp-csv': exportExpCSV,
+    'bag-add': () => editBag(null),
+    'bag-edit': (el) => editBag(el.dataset.id),
+    'bag-del': (el) => { if (confirm('למחוק את המזוודה מהרשימה?')) { trip.luggage = (trip.luggage || []).filter((x) => x.id !== el.dataset.id); saveTrip(); render(); } },
+    'bags-paste': () => form({
+      title: 'רשימת מזוודות',
+      fields: [{ name: 't', label: 'מדביקים את הרשימה: שם המזוודה עם נקודתיים בשורה נפרדת, ואחריה הפריטים מופרדים ב־+', type: 'textarea', placeholder: 'ורודה גדולה:\nנעליים + גרביים + סיכות' }],
+      onSave: (o) => {
+        const bags = parseLuggage(o.t);
+        if (!bags.length) { toast('לא זוהו מזוודות ברשימה'); return false; }
+        if ((trip.luggage || []).length && !confirm(`להחליף את הרשימה הקיימת ב־${bags.length} מזוודות?`)) return false;
+        trip.luggage = bags; saveTrip(); render(); toast(`נשמרו ${bags.length} מזוודות`);
+      }
+    }),
     'kids-settings': () => form({
       title: 'שער ובונוסים',
       fields: [
